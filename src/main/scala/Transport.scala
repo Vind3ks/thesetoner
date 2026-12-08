@@ -81,11 +81,15 @@ class WebSocketTransport(uri: URI) extends IrcTransport {
     }
   }
 
-  private val ws: WebSocket = HttpClient.newHttpClient()
+  // Time limits on connecting: without them a half-open connection attempt can hang forever.
+  private val ws: WebSocket = HttpClient.newBuilder()
+    .connectTimeout(java.time.Duration.ofSeconds(30))
+    .build()
     .newWebSocketBuilder()
+    .connectTimeout(java.time.Duration.ofSeconds(30))
     .subprotocols("text.ircv3.net")
     .buildAsync(uri, listener)
-    .join()
+    .get(60, TimeUnit.SECONDS)
 
   @volatile private var closed = false
 

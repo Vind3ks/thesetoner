@@ -301,12 +301,26 @@ class FafBot(val config:BotConfig){
                     "Please initialise with initChannels(channels:Array[(String,Boolean)]) before starting.")
 
 
+        // Watchdog: if connecting and logging in take more than 2 minutes, give up and exit,
+        // so Docker starts a fresh attempt instead of the bot hanging at "Connecting".
+        @volatile var loggedIn = false
+        val watchdog = new Thread(() => {
+            Thread.sleep(120000L)
+            if(!loggedIn){
+                printLine("Could not connect and log in within 2 minutes, exiting")
+                Runtime.getRuntime.halt(1)
+            }
+        }, "login-watchdog")
+        watchdog.setDaemon(true)
+        watchdog.start()
+
         printLine("Connecting to " + config.server)
         transport = IrcTransport.open(config.server)
 
         // CAP/SASL registration, then join channels
         login()
         joinChannels()
+        loggedIn = true
 
         printLine("Login complete")
 
